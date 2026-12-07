@@ -1,0 +1,5 @@
+.watchdog_token
+__pycache__/
+*.pyc
+
+cloudflare/.wrangler/

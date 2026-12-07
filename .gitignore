@@ -1,0 +1,19 @@
+# secrets
+.watchdog_token
+.env
+*.token
+**/.wrangler/
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+
+# dumps
+TRACKING/MURUS_CODEDUMP.txt
+
+# donnees lourdes (IN/OUT restent versionnes via .gitkeep)
+F01_FORRIX/IN/*
+!F01_FORRIX/IN/.gitkeep
+F01_FORRIX/OUT/*
+!F01_FORRIX/OUT/.gitkeep
