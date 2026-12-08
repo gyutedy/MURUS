@@ -39,6 +39,7 @@ jobs:
           TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MURUS_REPO: ${{ github.repository }}
+          WHISPER_GPU: cpu
           PYTHONIOENCODING: utf-8
           PYTHONUTF8: "1"
         run: python deploy_all.py

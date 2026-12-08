@@ -45,6 +45,8 @@ F02 = ROOT / "F02_KROEGER" / "CODEBASE"
 
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 os.environ.setdefault("PYTHONUTF8", "1")
+# Par defaut CPU (T4 exige une carte bancaire). Surchargeable : WHISPER_GPU=T4
+os.environ.setdefault("WHISPER_GPU", "cpu")
 
 
 def run(cmd, cwd):
