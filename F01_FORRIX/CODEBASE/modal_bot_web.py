@@ -36,7 +36,7 @@ app = modal.App(APP_NAME)
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("modal", "fastapi[standard]")
+    .pip_install("modal", "fastapi[standard]", "pynacl")
     .add_local_file(os.path.join(HERE, "telegram_transcribe.py"), "/root/telegram_transcribe.py", copy=True)
     .add_local_file(os.path.join(HERE, "normalize_timestamped.py"), "/root/normalize_timestamped.py", copy=True)
     .add_local_file(os.path.join(HERE, "f02_bridge.py"), "/root/f02_bridge.py", copy=True)

@@ -434,6 +434,7 @@ def handle_message(message):
             "F01: /transcris <url de VOD> → transcription word-level.\n"
             "F02: /decoupe <github|modal> <vod_url> puis envoie le JSON → clips.\n"
             "     /deploy → redéploie toute la flotte (via GitHub Actions).\n\n"
+            "⚙️ Compte Modal : /token ak-XXXX as-YYYY (change de compte, puis /deploy)\n\n"
             "Envoie /transcris <url de VOD> pour lancer une transcription sur Modal.\n"
             "/langue en|fr — langue du transcript (defaut en)\n"
             "/chunks N — decoupe en N morceaux paralleles (2-16)\n"

@@ -63,6 +63,40 @@ def _looks_like_clip_pack(raw):
     return False
 
 
+def _gh_set_secret(name, value):
+    """Pose/met a jour un secret GitHub (chiffre sealed-box libsodium).
+
+    Necessaire pour changer le token Modal depuis Telegram : le bot met a jour
+    MODAL_TOKEN_ID/SECRET dans les secrets du repo, puis /deploy reutilise ces
+    secrets via GitHub Actions pour redeployer sur le nouveau compte.
+    """
+    import base64
+    import json as _json
+    import urllib.request
+    from nacl import encoding, public
+
+    env = _gh_env()
+    token, repo = env["token"], env["repo"]
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/actions/secrets/public-key", headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        pk = _json.load(r)
+    pub = public.PublicKey(pk["key"].encode(), encoding.Base64Encoder())
+    sealed = public.SealedBox(pub).encrypt(value.encode())
+    enc = base64.b64encode(sealed).decode()
+    body = _json.dumps({"encrypted_value": enc, "key_id": pk["key_id"]}).encode()
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/actions/secrets/{name}",
+        data=body, method="PUT", headers={**headers, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.status
+
+
 def _gh_env():
     import os
     return {
@@ -193,7 +227,28 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
     # 0. commande /deploy -> redeploie toute la flotte via GitHub Actions
     if lowered.startswith("/deploy"):
         send("⏳ Demande de redeploiement complet…")
-        threading.Thread(target=_dispatch_deploy, args=(send,), daemon=True).start()
+        _bg(_dispatch_deploy, (send,))
+        return True
+
+    # 0bis. /token <ak-...> <as-...> -> change le compte Modal (secrets GitHub)
+    if lowered.startswith("/token") or lowered.startswith("/modal-token"):
+        parts = text.split()
+        ids = [p for p in parts[1:] if p.startswith("ak-")]
+        secs = [p for p in parts[1:] if p.startswith("as-")]
+        if not ids or not secs:
+            send("Usage : /token ak-XXXX as-YYYY\n\n"
+                 "Colle l'ID et le SECRET du nouveau compte Modal.\n"
+                 "(modal.com → Settings → API Tokens → Create token)\n"
+                 "Ensuite : /deploy pour redéployer la flotte sur ce compte.")
+            return True
+        try:
+            _gh_set_secret("MODAL_TOKEN_ID", ids[0])
+            _gh_set_secret("MODAL_TOKEN_SECRET", secs[0])
+            send("✅ Token Modal enregistré dans les secrets GitHub."
+                 f"\nID : {ids[0][:10]}…"
+                 "\n\nEnvoie /deploy pour redéployer toute la flotte sur ce compte.")
+        except Exception as exc:
+            send("❌ Échec enregistrement token : " + str(exc)[:400])
         return True
     if lowered.startswith("/decoupe"):
         parts = text.split()

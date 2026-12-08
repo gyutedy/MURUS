@@ -69,7 +69,10 @@ def ensure_secret():
         return
     kv = [f"TELEGRAM_BOT_TOKEN={tg}", f"TELEGRAM_ALLOWED_USER_ID={allowed}"]
     gh = os.environ.get("GITHUB_TOKEN", "").strip()
-    if gh:
+    # NE PAS ecraser un PAT durable par un token Actions ephemere (ghs_...) :
+    # dans GitHub Actions, GITHUB_TOKEN = token temporaire qui expire apres le
+    # run. L'ecrire dans le secret casserait /token et /deploy ensuite.
+    if gh and not gh.startswith("ghs_"):
         kv.append(f"GITHUB_TOKEN={gh}")
     kv.append(f"GITHUB_REPO={os.environ.get('MURUS_REPO', 'gyutedy/MURUS')}")
     print("[secret] creation/maj murus-telegram")
