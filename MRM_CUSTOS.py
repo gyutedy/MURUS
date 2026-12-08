@@ -40,6 +40,16 @@ MANIFEST = {
             ]
         },
     },
+    "F02": {
+        "check-out": {
+            "note": "entrees : lien VOD + JSON murus-v2-gemini (via bot). Pas de fichier obligatoire sur disque.",
+            "files": [],
+        },
+        "check-in": {
+            "note": "produit des clips .mp4 + liens catbox (pas de fichier unique sur disque).",
+            "files": [],
+        },
+    },
 }
 
 

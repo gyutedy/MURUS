@@ -1,0 +1,73 @@
+name: F02 KROEGER — decoupe de clips
+
+# Un workflow par video. Matrix = 1 job par clip (parallele).
+# Declenchement : workflow_dispatch (par le bot F02) avec les bornes en entree.
+# Gratuit sur repo public. Pas de rotation de token (inutile ici).
+
+on:
+  workflow_dispatch:
+    inputs:
+      vod_url:
+        description: "Lien VOD (Twitch/Kick)"
+        required: true
+      clips_json:
+        description: "JSON des clips: liste de {clip_id,rank,start,end,title_en,title_fr}"
+        required: true
+      telegram_chat:
+        description: "chat_id Telegram pour renvoyer les clips"
+        required: false
+        default: ""
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+      count: ${{ steps.set.outputs.count }}
+    steps:
+      - id: set
+        env:
+          CLIPS_JSON: ${{ inputs.clips_json }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          clips = json.loads(os.environ["CLIPS_JSON"])
+          m = json.dumps({"clip": clips})
+          print("count =", len(clips))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write("matrix=" + m + "\n")
+              fh.write("count=" + str(len(clips)) + "\n")
+          PY
+
+  cut:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg + yt-dlp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet --upgrade yt-dlp
+
+      - name: Decoupe le clip + hebergement catbox + envoi Telegram
+        env:
+          CLIP: ${{ toJson(matrix.clip) }}
+          VOD_URL: ${{ inputs.vod_url }}
+          TELEGRAM_CHAT: ${{ inputs.telegram_chat }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 F02_KROEGER/CODEBASE/f02_ci.py "$CLIP" "$VOD_URL" "$TELEGRAM_CHAT"
+
+      - name: Upload artefact (secours)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clip-${{ matrix.clip.clip_id }}
+          path: out/${{ matrix.clip.clip_id }}.mp4
+          if-no-files-found: ignore
+          retention-days: 3

@@ -12,7 +12,7 @@ La forteresse tient. Les frégates s'assemblent. Que l'Omnissiah guide chaque oc
 
 ```
 [██████░░░░░░░░░░] F01_FORRIX — transcription ........ ACTIVE (déployée)
-[░░░░░░░░░░░░░░░░] F02_... — second skill ............ EN ATTENTE
+[████████████████] F02_KROEGER — découpe de clips .... ACTIVE (code prêt)
 ```
 
 ---
@@ -34,7 +34,7 @@ Axiome de base : **le PC est une télécommande**. Tout tourne dans le cloud
 | Frégate | Nom | Rôle | Statut |
 |---------|-----|------|--------|
 | F01 | FORRIX | Transcription word-level (YouTube/Twitch/Kick/fichier/transcript) → `transcript.json` | ✅ active |
-| F02 | *(à nommer)* | *(second skill à définir)* | ⏳ placeholder |
+| F02 | KROEGER | Découpe de clips depuis une VOD → clips .mp4 + liens (GitHub/Modal) | ✅ active |
 
 La nomenclature vient du lore Warhammer 40K — Légion des Iron Warriors (Olympia,
 maîtres du siège et de la fortification).
@@ -69,6 +69,24 @@ pour le sous-titrage mot par mot. Pilotée depuis **Telegram** (`@Kurogezadjz_bo
 
 ---
 
+## F02_KROEGER — la découpe de clips
+
+KROEGER consomme le JSON de découpe (`murus-v2-gemini`) + un lien VOD, découpe
+chaque clip (bornes `segment.in`/`segment.out`) et l'envoie sur Telegram
+(**fichier** `.mp4` **+ lien direct** catbox).
+
+Deux moteurs, **choisis à chaque job** :
+
+| Moteur | Déclenchement | Coût |
+|--------|---------------|------|
+| GitHub Actions | workflow matrix (1 job/clip) | gratuit (repo public) |
+| Modal | starmap (1 conteneur/clip) | ~0,0004 $/clip |
+
+Si GitHub échoue, le bot **demande** la permission de basculer sur Modal.
+Rotation de token + alertes budget : Modal uniquement (comme F01).
+
+---
+
 ## Architecture de la flotte
 
 ```
@@ -85,7 +103,10 @@ MURUS/
 │   ├── IN/                    ← VOD, fichiers, transcripts collés
 │   ├── OUT/                   ← transcript.json
 │   └── CODEBASE/              ← le code + README_DEV.md
-└── F02_.../                   ← second skill (à venir)
+└── F02_KROEGER/               ← découpe de clips (GitHub/Modal)
+    ├── IN/
+    ├── OUT/
+    └── CODEBASE/
 ```
 
 ---
