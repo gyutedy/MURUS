@@ -277,6 +277,24 @@ def _do_transcription(source, kind="url"):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(result, fh, ensure_ascii=False, indent=2)
         send_document(path, caption=summary)
+        # variante COMPACTE (words seulement) : ~35% de la taille, transmet
+        # sans troncature au cerveau (evite le 'fichier fourni partiel').
+        try:
+            compact = {
+                "schema_version": result.get("schema_version"),
+                "vod_id": vid,
+                "language": result.get("language"),
+                "duration_s": result.get("duration_s"),
+                "total_words": result.get("total_words"),
+                "word_level_timestamps_available": result.get("word_level_timestamps_available", True),
+                "words": result.get("words") or [],
+            }
+            cpath = f"/tmp/{vid}_transcript_compact.json"
+            with open(cpath, "w", encoding="utf-8") as fh:
+                json.dump(compact, fh, ensure_ascii=False, separators=(",", ":"))
+            send_document(cpath, caption="📦 Version compacte (words seuls) — à donner au cerveau")
+        except Exception as _e:
+            print("[compact] ", _e, flush=True)
         # extrait lisible : premieres phrases reconstituees
         segs = result.get("segments") or []
         preview = " ".join(s.get("text", "") for s in segs[:5]).strip()

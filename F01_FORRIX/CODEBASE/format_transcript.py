@@ -46,7 +46,13 @@ def _srt_ts(seconds: float) -> str:
 
 
 def clean_words(raw_words):
-    """-> liste [{word,start,end}] nettoyee, ordonnee, sans duree nulle."""
+    """-> liste [{word,start,end}] nettoyee, ordonnee, sans duree nulle.
+
+    Fusionne aussi les fragments que faster-whisper separe : contractions
+    (y + 'all -> y'all), mots composes (Part + -time), abreviations
+    (p + .m), etc. Un fragment qui commence par ' - . , ; : ou qui n'est que
+    ponctuation est colle au mot precedent (sans espace), en etendant son end.
+    """
     out = []
     for item in raw_words or []:
         if not isinstance(item, dict):
@@ -59,6 +65,12 @@ def clean_words(raw_words):
             continue
         if not word or end <= start:
             continue
+        # fusion des fragments (faster-whisper coupe contractions/mots composes)
+        if out and _is_fragment(word):
+            prev = out[-1]
+            prev["word"] = prev["word"] + word   # sans espace : 'all, -time, .m
+            prev["end"] = round(max(prev["end"], end), 3)
+            continue
         key = word.rstrip(".,!?;:").lower()
         if out:
             prev = out[-1]
@@ -69,6 +81,22 @@ def clean_words(raw_words):
         out.append({"word": word, "start": round(start, 3), "end": round(end, 3)})
     out.sort(key=lambda w: (w["start"], w["end"]))
     return out
+
+
+# un fragment a recoller au mot precedent : commence par ponctuation collante,
+# ou n'est fait que de ponctuation
+_FRAGMENT_START = ("'", "\u2019", "-", ".", ",", ";", ":", "!")
+
+
+def _is_fragment(word: str) -> bool:
+    if not word:
+        return False
+    if word[0] in _FRAGMENT_START:
+        return True
+    # token purement ponctuel (aucune lettre/chiffre)
+    if not any(c.isalnum() for c in word):
+        return True
+    return False
 
 
 def build_cues(words):
