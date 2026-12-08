@@ -31,6 +31,10 @@ image = (
     .pip_install("modal")
     .add_local_file(str(HERE / "telegram_transcribe.py"), "/root/telegram_transcribe.py", copy=True)
     .add_local_file(str(HERE / "normalize_timestamped.py"), "/root/normalize_timestamped.py", copy=True)
+    # F02 KROEGER : pont + coeurs partages (le bot sert les deux fregates)
+    .add_local_file(str(HERE / "f02_bridge.py"), "/root/f02_bridge.py", copy=True)
+    .add_local_file(str(HERE.parent.parent / "F02_KROEGER" / "CODEBASE" / "f02_core.py"), "/root/f02_core.py", copy=True)
+    .add_local_file(str(HERE.parent.parent / "F02_KROEGER" / "CODEBASE" / "f02_github.py"), "/root/f02_github.py", copy=True)
 )
 
 # Secret nomme persistant "murus-telegram" (cree une fois via modal secret create).

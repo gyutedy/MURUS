@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""f02_bridge.py — pont F02 KROEGER dans le bot MURUS (partage avec F01).
+
+UN SEUL bot (@Kurogezadjz_bot) sert les deux fregates :
+    F01 = /transcris /  (transcription)
+    F02 = /decoupe    /  (decoupe de clips)
+
+Ce module ne fait que le ROUTAGE F02. Il est appele par telegram_transcribe.py
+avant le traitement generique des messages.
+
+FLUX F02
+    /decoupe <github|modal> <vod_url>   -> memorise moteur + lien
+    l'operateur envoie le JSON (.json ou colle)
+    -> decoupe, envoie chaque clip (fichier + lien) sur Telegram
+    -> si GitHub echoue : demande « passer sur Modal ? /oui /non »
+
+Etat : moteur + lien en attente + payload en attente (apres echec GitHub).
+"""
+from __future__ import annotations
+
+import json
+import threading
+
+import modal
+
+MODAL_APP = "murus-clip"
+state = {
+    "engine": None,
+    "vod_url": None,
+    "pending": None,
+    "busy": False,
+}
+
+
+def _gh_env():
+    import os
+    return {
+        "token": os.environ.get("GITHUB_TOKEN", "").strip(),
+        "repo": os.environ.get("GITHUB_REPO", "gyutedy/MURUS").strip(),
+        "ref": os.environ.get("GITHUB_REF", "main").strip(),
+    }
+
+
+def _run_modal(payload, vod_url):
+    fn = modal.Function.from_name(MODAL_APP, "run_clips")
+    return fn.remote(payload, vod_url)
+
+
+def _run_github(payload, vod_url, chat_id):
+    import f02_github
+    env = _gh_env()
+    return f02_github.run(payload, vod_url, chat_id, token=env["token"],
+                          repo=env["repo"], ref=env["ref"], wait_done=True)
+
+
+def _emit_clip(send, send_doc, c, local_path=None):
+    """Envoie un clip : fichier si dispo localement, + lien direct."""
+    caption = f"{c.get('clip_id')} · rank {c.get('rank')}\n{c.get('title_en','')}\n{c.get('title_fr','')}"
+    sent_file = False
+    if local_path:
+        try:
+            send_doc(local_path, caption)
+            sent_file = True
+        except Exception as exc:
+            print("[f02] envoi fichier echoue:", exc, flush=True)
+    if not sent_file:
+        send(caption)
+    if c.get("url"):
+        send(f"🔗 {c.get('clip_id')} — lien direct:\n{c['url']}")
+
+
+def _process(payload, engine, vod_url, chat_id, send, send_doc):
+    """Valide, lance le moteur, traite le resultat. Tourne en thread."""
+    import f02_core
+    try:
+        tasks = f02_core.build_tasks(payload, vod_url)
+    except f02_core.ClipError as exc:
+        send("❌ JSON refusé : " + str(exc)[:500])
+        state["busy"] = False
+        return
+    payload = payload if isinstance(payload, dict) else json.loads(payload)
+
+    send(f"✂️ Découpe lancée sur *{engine}*\n{len(tasks)} clips · VOD : {vod_url}")
+    try:
+        if engine == "modal":
+            res = _run_modal(payload, vod_url)
+            clips = res.get("clips", [])
+            m = res.get("metrics", {})
+            send(f"✅ Modal terminé · {len(clips)} clips · coût ~{m.get('cost_estimate_usd', 0):.4f} $")
+            for c in clips:
+                _emit_clip(send, send_doc, c)
+        else:  # github
+            res = _run_github(payload, vod_url, chat_id)
+            if res.get("conclusion") == "success" or res.get("jobs_failed", 0) == 0:
+                send(f"✅ GitHub terminé · {res.get('jobs_ok', 0)} jobs OK\n{res.get('url','')}")
+            else:
+                state["pending"] = {"payload": payload, "vod_url": vod_url, "chat_id": chat_id}
+                send(
+                    f"⚠️ GitHub : {res.get('jobs_failed', 0)} job(s) en échec.\n"
+                    f"{res.get('url','')}\n\nPasser sur Modal ? Réponds /oui ou /non.",
+                )
+    except Exception as exc:
+        send("❌ Échec découpe : " + str(exc)[:800])
+    finally:
+        state["busy"] = False
+
+
+def _start(payload_json, chat_id, send, send_doc):
+    if not state.get("engine") or not state.get("vod_url"):
+        send("D'abord : /decoupe <github|modal> <vod_url>")
+        return
+    if state["busy"]:
+        send("Une découpe est déjà en cours. /statut")
+        return
+    state["busy"] = True
+    threading.Thread(target=_process,
+                     args=(payload_json, state["engine"], state["vod_url"], chat_id, send, send_doc),
+                     daemon=True).start()
+
+
+def maybe_handle(message, text, lowered, send, send_doc, download_file):
+    """Retourne True si le message a ete traite par F02, False sinon.
+
+    send(text)            : envoie un texte
+    send_doc(path, cap)   : envoie un fichier
+    download_file(fid, d) : telecharge un fichier Telegram vers d
+    """
+    chat_id = str(message.get("chat", {}).get("id", ""))
+
+    # 1. commande /decoupe
+    if lowered.startswith("/decoupe"):
+        parts = text.split()
+        if len(parts) < 3:
+            send("Usage : /decoupe <github|modal> <vod_url>")
+            return True
+        engine = parts[1].lower()
+        if engine not in ("github", "modal"):
+            send("Moteur invalide : github ou modal.")
+            return True
+        url = None
+        for tok in " ".join(parts[2:]).split():
+            if tok.startswith("http://") or tok.startswith("https://"):
+                url = tok.strip()
+                break
+        if not url:
+            send("Lien VOD manquant.")
+            return True
+        state["engine"] = engine
+        state["vod_url"] = url
+        send(f"Prêt · moteur={engine} · VOD={url}\nEnvoie maintenant le JSON de découpe (.json ou collé).")
+        return True
+
+    # 2. fichier JSON
+    doc = message.get("document")
+    if doc and (doc.get("file_name") or "").lower().endswith(".json"):
+        local = "/tmp/" + (doc.get("file_name") or "clip.json")
+        try:
+            download_file(doc["file_id"], local)
+            raw = open(local, encoding="utf-8", errors="replace").read()
+        except Exception as exc:
+            send("Téléchargement JSON échoué : " + str(exc)[:200])
+            return True
+        _start(raw, chat_id, send, send_doc)
+        return True
+
+    # 3. texte ressemblant a un JSON de decoupe
+    if text.lstrip().startswith("{") and '"clips"' in text:
+        _start(text, chat_id, send, send_doc)
+        return True
+
+    # 4. permission de basculer sur Modal apres echec GitHub
+    if lowered in ("/oui", "oui", "/yes") and state.get("pending"):
+        p = state["pending"]
+        state["pending"] = None
+        state["busy"] = True
+        send("↪️ Bascule sur Modal…")
+        threading.Thread(target=_process,
+                         args=(p["payload"], "modal", p["vod_url"], p["chat_id"], send, send_doc),
+                         daemon=True).start()
+        return True
+    if lowered in ("/non", "non", "/no") and state.get("pending"):
+        state["pending"] = None
+        send("D'accord, job laissé tel quel.")
+        return True
+
+    return False

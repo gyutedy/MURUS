@@ -298,6 +298,15 @@ def _handle_transcript(text, label="texte colle"):
         state["last"] = "erreur transcript"
 
 
+def _download_tg_file(file_id, dest):
+    info = _telegram("getFile", params={"file_id": file_id})
+    fpath = info["result"]["file_path"]
+    url = f"https://api.telegram.org/file/bot{TOKEN}/{fpath}"
+    with urllib.request.urlopen(url, timeout=120) as resp, open(dest, "wb") as out:
+        out.write(resp.read())
+    return dest
+
+
 def _handle_upload(file_obj):
     """Telecharge un fichier Telegram puis lance la transcription (entree 4)."""
     if state["busy"]:
@@ -342,6 +351,14 @@ def handle_message(message):
         print("[tg] message refuse (user non autorise):", chat_id, flush=True)
         return
 
+    # F02 KROEGER (decoupe de clips) : route /decoupe, .json, JSON colle, /oui /non
+    try:
+        import f02_bridge
+        if f02_bridge.maybe_handle(message, text, text.lower(), send, send_document, _download_tg_file):
+            return
+    except Exception as exc:
+        print("[f02] route error:", exc, flush=True)
+
     # ENTRÉE 5 : transcript deja pret, colle dans le chat (format [HH:MM:SS])
     if _looks_like_transcript(text):
         _handle_transcript(text, "texte colle")
@@ -357,7 +374,9 @@ def handle_message(message):
 
     if text in ("/start", "/aide", "/help") or not text:
         send(
-            "MURUS · transcription word-level\n\n"
+            "MURUS · transcription (F01) + découpe (F02)\n\n"
+            "F01: /transcris <url de VOD> → transcription word-level.\n"
+            "F02: /decoupe <github|modal> <vod_url> puis envoie le JSON → clips.\n\n"
             "Envoie /transcris <url de VOD> pour lancer une transcription sur Modal.\n"
             "/langue en|fr — langue du transcript (defaut en)\n"
             "/chunks N — decoupe en N morceaux paralleles (2-16)\n"
