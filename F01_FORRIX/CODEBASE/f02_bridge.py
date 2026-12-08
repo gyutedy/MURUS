@@ -114,8 +114,26 @@ def _dispatch_deploy(send):
     if not env["token"]:
         send("GITHUB_TOKEN absent : impossible de redeployer depuis Telegram.")
         return
+    inputs = {"note": "via telegram"}
+    # token Modal eventuellement memorise par /token -> passe en input (env au runtime)
+    try:
+        import modal as _m
+        cfg = _m.Dict.from_name("murus-config", create_if_missing=True)
+        tid = cfg.get("modal_token_id") or ""
+        tsec = cfg.get("modal_token_secret") or ""
+        if tid:
+            inputs["modal_token_id"] = tid
+        if tsec:
+            inputs["modal_token_secret"] = tsec
+    except Exception:
+        pass
+    # PAT GitHub durable du bot -> permet de recreer murus-telegram sur un compte neuf
+    # (secrets.GITHUB_TOKEN dans Actions est ephemere ghs_, expire apres le run)
+    gh_pat = env["token"]
+    if gh_pat and not gh_pat.startswith("ghs_"):
+        inputs["github_token"] = gh_pat
     url = f"https://api.github.com/repos/{env['repo']}/actions/workflows/deploy.yml/dispatches"
-    body = _json.dumps({"ref": env["ref"], "inputs": {"note": "via telegram"}}).encode()
+    body = _json.dumps({"ref": env["ref"], "inputs": inputs}).encode()
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Authorization": f"Bearer {env['token']}",
         "Accept": "application/vnd.github+json",
@@ -129,10 +147,10 @@ def _dispatch_deploy(send):
         send(f"⚠️ Deploy GitHub échoué : {str(exc)[:300]}")
         return
     if ok:
+        compte = f" (token Modal: {tid[:10]}…)" if inputs.get("modal_token_id") else " (secrets du repo)"
         send(
-            "🚀 Redeploiement lance sur GitHub Actions.\n"
-            f"Suivi : https://github.com/{env['repo']}/actions/workflows/deploy.yml\n\n"
-            "Il faut les secrets MODAL_TOKEN_ID/SECRET dans le repo (Settings → Secrets → Actions)."
+            "🚀 Redéploiement lancé sur GitHub Actions" + compte + ".\n"
+            f"Suivi : https://github.com/{env['repo']}/actions/workflows/deploy.yml"
         )
     else:
         send("⚠️ GitHub a refusé la requête de deploy.")
@@ -230,7 +248,7 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
         _bg(_dispatch_deploy, (send,))
         return True
 
-    # 0bis. /token <ak-...> <as-...> -> change le compte Modal (secrets GitHub)
+    # 0bis. /token <ak-...> <as-...> -> change le compte Modal (au prochain /deploy)
     if lowered.startswith("/token") or lowered.startswith("/modal-token"):
         parts = text.split()
         ids = [p for p in parts[1:] if p.startswith("ak-")]
@@ -242,11 +260,13 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
                  "Ensuite : /deploy pour redéployer la flotte sur ce compte.")
             return True
         try:
-            _gh_set_secret("MODAL_TOKEN_ID", ids[0])
-            _gh_set_secret("MODAL_TOKEN_SECRET", secs[0])
-            send("✅ Token Modal enregistré dans les secrets GitHub."
-                 f"\nID : {ids[0][:10]}…"
-                 "\n\nEnvoie /deploy pour redéployer toute la flotte sur ce compte.")
+            import modal as _m
+            cfg = _m.Dict.from_name("murus-config", create_if_missing=True)
+            cfg.put("modal_token_id", ids[0])
+            cfg.put("modal_token_secret", secs[0])
+            send("✅ Token Modal enregistré.\n"
+                 f"ID : {ids[0][:10]}…\n\n"
+                 "Envoie /deploy pour redéployer toute la flotte sur ce compte.")
         except Exception as exc:
             send("❌ Échec enregistrement token : " + str(exc)[:400])
         return True

@@ -15,6 +15,18 @@ on:
         description: "note libre (optionnel)"
         required: false
         default: ""
+      modal_token_id:
+        description: "Modal token ID (optionnel — sinon secrets)"
+        required: false
+        default: ""
+      modal_token_secret:
+        description: "Modal token secret (optionnel — sinon secrets)"
+        required: false
+        default: ""
+      github_token:
+        description: "PAT GitHub (optionnel — sinon token Actions ephemere)"
+        required: false
+        default: ""
 
 jobs:
   deploy:
@@ -33,11 +45,11 @@ jobs:
 
       - name: Deploy all (Modal)
         env:
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          MODAL_TOKEN_ID: ${{ inputs.modal_token_id || secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ inputs.modal_token_secret || secrets.MODAL_TOKEN_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ inputs.github_token || secrets.GITHUB_TOKEN }}
           MURUS_REPO: ${{ github.repository }}
           WHISPER_GPU: cpu
           PYTHONIOENCODING: utf-8
