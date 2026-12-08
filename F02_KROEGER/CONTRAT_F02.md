@@ -63,11 +63,11 @@ Pour chaque clip, sur le moteur choisi :
 ```
 yt-dlp --download-sections "*IN-OUT"       # télécharge SEULEMENT le segment
   → ffmpeg -t (OUT-IN) -c copy clip.mp4    # découpe exacte, pas de ré-encode
-  → catbox.moe (upload)                    # lien direct
+  → serveur Modal (upload)                 # lien direct
   → Telegram : fichier .mp4 + lien
 ```
 
-- `-c copy` par défaut ; ré-encodage 720p seulement si > 200 Mo (limite catbox).
+- `-c copy` par défaut ; ré-encodage 720p seulement si trop lourd.
 - Jamais de téléchargement de la VOD entière.
 
 ---
@@ -75,7 +75,7 @@ yt-dlp --download-sections "*IN-OUT"       # télécharge SEULEMENT le segment
 ## Sortie (OUT) — par clip
 
 - **fichier** `{clip_id}.mp4` sur Telegram
-- **+** un **lien direct** catbox (`https://files.catbox.moe/xxxx.mp4`)
+- **+** un **lien direct** (serveur Modal `.../dl/CLIP_01.mp4`)
 - légende : `{clip_id} · rank {rank}` + `title_en_us` + `title` (FR)
 
 Si un clip dépasse 50 Mo → Telegram refuse le fichier, **le lien reste valable**.
@@ -98,9 +98,13 @@ Si un clip dépasse 50 Mo → Telegram refuse le fichier, **le lien reste valabl
 
 ## Hébergement du lien direct
 
-**catbox.moe** (transfer.sh et 0x0.st sont morts, vérifié).
-- Limite 200 Mo/fichier, permanent.
-- Upload multipart, rend une URL `https://files.catbox.moe/...`.
+**Serveur de fichiers Modal** (`modal_files.py`) — Volume `murus-files` + endpoint ASGI.
+- `POST /upload` -> `GET /dl/<nom>` rend le vrai fichier (video/mp4).
+- Lien : `https://natsudra479--murus-files-api.us-east.modal.run/dl/<nom>`.
+
+Pourquoi pas un hébergeur gratuit : tous échouent depuis Modal (IP datacenter) —
+catbox/litterbox = 412, tmpfiles/filebin = page HTML, gofile/pixeldrain = payant.
+La solution maison est sous notre contrôle, vrai lien direct, aucun tiers.
 
 ---
 

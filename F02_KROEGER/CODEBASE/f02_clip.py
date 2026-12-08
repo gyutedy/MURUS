@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""f02_clip.py — F02 KROEGER : decoupe d'UN clip + hebergement catbox.
+"""f02_clip.py — F02 KROEGER : decoupe d'UN clip + hebergement (serveur Modal).
 
 PURPOSE
     Fonction partagee par les deux executeurs (Modal et GitHub) : prend une
     tache de decoupe (vod_url, start, end), telecharge SEULEMENT le segment,
-    coupe avec ffmpeg (-c copy), puis heberge le resultat sur catbox.moe.
+    coupe avec ffmpeg (-c copy), puis heberge le resultat sur notre serveur
+    de fichiers Modal (modal_files.py).
 
     Ne JAMAIS telecharger la VOD entiere : --download-sections ne prend que
     le morceau [start, end].
@@ -18,8 +19,17 @@ import os
 import subprocess
 import tempfile
 
-CATBOX_URL = "https://catbox.moe/user/api.php"
-CATBOX_MAX_MB = 200
+# Hebergement des clips : serveur Modal (modal_files.py).
+# Les hebergeurs gratuits echouent depuis Modal (catbox = 412, tmpfiles = HTML).
+FILES_UPLOAD = os.environ.get(
+    "MURUS_FILES_UPLOAD",
+    "https://natsudra479--murus-files-api.us-east.modal.run/upload",
+)
+FILES_DL_BASE = os.environ.get(
+    "MURUS_FILES_DL",
+    "https://natsudra479--murus-files-api.us-east.modal.run/dl/",
+)
+UPLOAD_MAX_MB = 500   # notre propre volume, large
 
 
 def _fmt_ts(sec: float) -> str:
@@ -77,7 +87,7 @@ def cut_clip(seg_path: str, start: float, end: float, out_path: str) -> str:
 
 
 def _ffmpeg_reencode(src: str, dst: str) -> str:
-    """Re-encode pour reduire sous la limite catbox (dernier recours)."""
+    """Re-encode pour reduire sous la limite d'upload (dernier recours)."""
     cmd = [
         "ffmpeg", "-y", "-i", src,
         "-vf", "scale=-2:720",
@@ -91,33 +101,39 @@ def _ffmpeg_reencode(src: str, dst: str) -> str:
     return dst
 
 
-def upload_catbox(path: str) -> str:
-    """Heberge le fichier sur catbox.moe. Rend l'URL publique."""
-    size_mb = os.path.getsize(path) / (1024 * 1024)
-    if size_mb > CATBOX_MAX_MB:
-        raise RuntimeError(f"fichier {size_mb:.0f} Mo > limite catbox {CATBOX_MAX_MB} Mo")
+def upload_files(path: str) -> str:
+    """Heberge le fichier sur le serveur Modal (modal_files.py). Rend le lien direct.
+
+    Upload multipart vers /upload, puis lien = FILES_DL_BASE + nom.
+    """
+    import json as _json
+    import os as _os
     import urllib.request
-    # multipart minimal fait main (pas de dependance requests)
-    boundary = "----f02catbox7f3a"
+    size_mb = _os.path.getsize(path) / (1024 * 1024)
+    if size_mb > UPLOAD_MAX_MB:
+        raise RuntimeError(f"fichier {size_mb:.0f} Mo > limite {UPLOAD_MAX_MB} Mo")
+    name = _os.path.basename(path)
+    boundary = "----f02files7f3a"
     with open(path, "rb") as fh:
         blob = fh.read()
-    parts = []
-    parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"reqtype\"\r\n\r\nfileupload\r\n").encode())
-    parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"fileToUpload\"; "
-                  f"filename=\"{os.path.basename(path)}\"\r\nContent-Type: application/octet-stream\r\n\r\n").encode())
-    body = b"".join(parts) + blob + f"\r\n--{boundary}--\r\n".encode()
-    req = urllib.request.Request(CATBOX_URL, data=body, headers={
+    head = (
+        f"--{boundary}\r\n"
+        f"Content-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
+        f"Content-Type: video/mp4\r\n\r\n"
+    ).encode()
+    tail = f"\r\n--{boundary}--\r\n".encode()
+    req = urllib.request.Request(FILES_UPLOAD, data=head + blob + tail, headers={
         "Content-Type": f"multipart/form-data; boundary={boundary}",
+        "User-Agent": "murus/1",
     })
-    with urllib.request.urlopen(req, timeout=300) as resp:
-        url = resp.read().decode("utf-8", "replace").strip()
-    if not url.startswith("http"):
-        raise RuntimeError("catbox n'a pas rendu d'URL : " + url[:200])
-    return url
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        data = _json.load(resp)
+    fid = data.get("id") or name
+    return FILES_DL_BASE.rstrip("/") + "/" + fid
 
 
 def run_task(task: dict, out_dir: str, workdir: str | None = None) -> dict:
-    """Execute une tache complete : download-section -> cut -> upload catbox.
+    """Execute une tache complete : download-section -> cut -> upload serveur Modal.
 
     task : {clip_id, vod_url, start, end, ...}
     Rend : {clip_id, path, url, size_mb, ...}
@@ -126,12 +142,12 @@ def run_task(task: dict, out_dir: str, workdir: str | None = None) -> dict:
     out_path = os.path.join(out_dir, task.get("out_name", f"{task['clip_id']}.mp4"))
     seg = download_section(task["vod_url"], task["start"], task["end"], out_path, workdir)
     cut_clip(seg, task["start"], task["end"], out_path)
-    # si trop gros pour catbox -> re-encode
-    if os.path.getsize(out_path) / (1024 * 1024) > CATBOX_MAX_MB:
+    # si trop gros pour l'upload -> re-encode
+    if os.path.getsize(out_path) / (1024 * 1024) > UPLOAD_MAX_MB:
         small = os.path.join(out_dir, "small_" + os.path.basename(out_path))
         _ffmpeg_reencode(out_path, small)
         os.replace(small, out_path)
-    url = upload_catbox(out_path)
+    url = upload_files(out_path)
     size_mb = round(os.path.getsize(out_path) / (1024 * 1024), 2)
     return {
         "clip_id": task["clip_id"],
