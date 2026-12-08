@@ -25,3 +25,21 @@ Historique des frégates, des déploiements et des jalons de la flotte.
   - Bot Telegram `@Kurogezadjz_bot` + watchdog Cloudflare 24/7.
   - Budget : `/budget`, `/seuil N` (prévention 80/95 %, défaut 1 $).
 - **F02_...** : placeholder en attente du second skill.
+
+### 2026-12-08 — Passage du bot en WEBHOOK (fin du drip de credit)
+
+**Probleme** : le bot tournait en *polling* (interrogeait Telegram en boucle),
+gardant un conteneur Modal allume 24h/24 meme inactif => ~5 $/mois de "drip".
+
+**Solution** : bot webhook. Telegram appelle un endpoint Modal uniquement
+quand il y a un message. Inactif = 0 conteneur = 0 cout.
+
+- Nouveau `modal_bot_web.py` : endpoint ASGI `/tg`, spawn `process_update`.
+- `bot_state.py` : persistance de l'etat (langue/moteur/vod/pending) via Dict,
+  car le webhook est sans etat entre messages.
+- Train de jobs synchrone (`MURUS_SYNC=1`) : plus de threads tues en fin de requete.
+- `deploy_all.py` : deploie le bot web + `register_webhook` (pose le webhook seul).
+- Ancien bot polling + watchdog arretes. Watchdog Cloudflare plus necessaire.
+
+**Verifie en reel** : reponse en ~1 s, toutes les apps a 0 tache au repos.
+Commit `cb111a0`.

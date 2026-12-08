@@ -117,7 +117,9 @@ MURUS/
 2. **Isolation des frégates** — chaque frégate ne connaît que son `IN/` et son `OUT/`.
 3. **Transfert validé** — tout transit inter-frégate passe par `MRM_CUSTOS.py`.
 4. **Secret jamais dans le code** — tokens dans `~/.modal.toml` ou secrets Modal nommés.
-5. **24/7** — un watchdog Cloudflare relance le bot s'il tombe (toutes les 5 min).
+5. **24/7 sans coût fixe** — le bot est en *webhook* : Telegram appelle Modal
+   seulement quand il y a un message. Inactif = 0 conteneur = 0 coût. Plus de
+   watchdog à maintenir.
 6. **Contrat de données stable** — `dev11.caption.transcript.v1`, mot-par-mot obligatoire.
 
 ---
