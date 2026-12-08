@@ -123,25 +123,29 @@ def main() -> int:
     print("[3/6] murus-clip (F02)")
     run([sys.executable, "-m", "modal", "deploy", "modal_clip.py"], F02)
 
-    print("[4/6] murus-bot (F01+F02)")
-    run([sys.executable, "-m", "modal", "deploy", "modal_bot.py"], F01)
+    print("[4/6] murus-bot-web (webhook, F01+F02 — pas de polling 24/7)")
+    web_url = run([sys.executable, "-m", "modal", "deploy", "modal_bot_web.py"], F01)
+    if not web_url:
+        import modal
+        web_url = modal.Function.from_name("murus-bot-web", "webhook").get_web_url()
+    print(f"  -> {web_url}")
 
-    print("[5/6] murus-watchdog")
-    os.environ["WATCHDOG_TOKEN"] = watchdog_token()
-    wd_url = run([sys.executable, "-m", "modal", "deploy", "modal_watchdog.py"], F01)
-    if wd_url:
-        os.environ["WATCHDOG_URL"] = wd_url
-        print(f"  -> {wd_url}")
+    # pose le webhook via une fonction Modal (le token y est deja)
+    import modal as _modal
+    try:
+        info = _modal.Function.from_name("murus-bot-web", "register_webhook").remote()
+        print("  register_webhook ->", info)
+    except Exception as exc:
+        print("  register_webhook ECHEC :", str(exc)[:200])
+        print("  (pose manuelle : setWebhook avec l'URL + /tg)")
 
-    print("[6/6] (re)lance une instance du bot")
-    import modal
-    modal.Dict.from_name("murus-bot-lock", create_if_missing=True).put("owner", "")
-    call = modal.Function.from_name("murus-bot", "run_bot").spawn()
-    print(f"  -> bot spawn : {call.object_id}")
+    print("[5/6] murus-watchdog (optionnel — plus requis en webhook)")
+    # le webhook n'a pas besoin de watchdog : on le garde deploye mais inactif.
+    print("[6/6] termine — le bot repond via webhook, cout nul quand inactif")
 
     print("\n=== TERMINE ===")
-    print("Cloudflare (si compte neuf) : mets a jour WATCHDOG_URL et WATCHDOG_TOKEN,")
-    print("puis npx wrangler deploy dans cloudflare/.")
+    print("Le bot est en mode WEBHOOK : Telegram appelle l'endpoint a chaque message.")
+    print("Cout quand inactif : ~0 $. Plus de conteneur 24/7.")
     return 0
 
 

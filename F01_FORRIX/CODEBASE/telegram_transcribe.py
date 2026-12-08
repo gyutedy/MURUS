@@ -52,6 +52,19 @@ state = {
 }
 
 
+
+def _bg(target, args=()):
+    """Lance en arriere-plan (polling) OU en synchrone (webhook).
+
+    En mode webhook (MURUS_SYNC=1), un worker Modal rend la main apres la
+    requete : les threads seraient tues. On execute donc le job en direct
+    (la reponse HTTP a deja ete renvoyee par l'endpoint avant).
+    """
+    if os.environ.get("MURUS_SYNC") == "1":
+        target(*args)
+    else:
+        threading.Thread(target=target, args=args, daemon=True).start()
+
 def _telegram(method, params=None, payload=None, timeout=60):
     url = API + "/" + method
     data = None
@@ -338,7 +351,7 @@ def _handle_upload(file_obj):
             return
         _handle_transcript(text, fname)
         return
-    threading.Thread(target=_do_transcription, args=(local, "file"), daemon=True).start()
+    _bg(_do_transcription, (local, "file"))
 
 
 def handle_message(message):
@@ -479,7 +492,7 @@ def handle_message(message):
         if state["busy"]:
             send("Une transcription est deja en cours. Attends /statut.")
             return
-        threading.Thread(target=_do_transcription, args=(url,), daemon=True).start()
+        _bg(_do_transcription, (url,))
         return
 
     # message libre contenant une URL -> on lance direct
@@ -488,7 +501,7 @@ def handle_message(message):
         if state["busy"]:
             send("Une transcription est deja en cours.")
             return
-        threading.Thread(target=_do_transcription, args=(url,), daemon=True).start()
+        _bg(_do_transcription, (url,))
         return
 
     send("Commande inconnue. /aide pour la liste.")

@@ -32,6 +32,15 @@ state = {
 }
 
 
+
+def _bg(target, args=()):
+    """Background (polling) ou synchrone (webhook MURUS_SYNC=1)."""
+    import os
+    if os.environ.get("MURUS_SYNC") == "1":
+        target(*args)
+    else:
+        threading.Thread(target=target, args=args, daemon=True).start()
+
 def _gh_env():
     import os
     return {
@@ -145,9 +154,7 @@ def _start(payload_json, chat_id, send, send_doc):
         send("Une découpe est déjà en cours. /statut")
         return
     state["busy"] = True
-    threading.Thread(target=_process,
-                     args=(payload_json, state["engine"], state["vod_url"], chat_id, send, send_doc),
-                     daemon=True).start()
+    _bg(_process, (payload_json, state["engine"], state["vod_url"], chat_id, send, send_doc))
 
 
 def maybe_handle(message, text, lowered, send, send_doc, download_file):
@@ -210,9 +217,7 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
         state["pending"] = None
         state["busy"] = True
         send("↪️ Bascule sur Modal…")
-        threading.Thread(target=_process,
-                         args=(p["payload"], "modal", p["vod_url"], p["chat_id"], send, send_doc),
-                         daemon=True).start()
+        _bg(_process, (p["payload"], "modal", p["vod_url"], p["chat_id"], send, send_doc))
         return True
     if lowered in ("/non", "non", "/no") and state.get("pending"):
         state["pending"] = None
