@@ -17,7 +17,7 @@ from __future__ import annotations
 import modal
 
 # cles a persister par frégate
-F01_KEYS = ("language", "chunks")
+F01_KEYS = ("language", "chunks", "last")
 F02_KEYS = ("engine", "vod_url", "pending")
 
 

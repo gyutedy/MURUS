@@ -65,6 +65,7 @@ def process_update(update: dict) -> None:
     msg = update.get("message") or {}
     if not msg:
         return
+    print("[process_update] debut chat", (msg.get("chat") or {}).get("id"), "text=", (msg.get("text") or "")[:40], flush=True)
     bot_state.hydrate(t.state, "murus-botstate-f01", bot_state.F01_KEYS)
     bot_state.hydrate(b.state, "murus-botstate-f02", bot_state.F02_KEYS)
     try:
@@ -108,7 +109,9 @@ def webhook():
             update = await request.json()
         except Exception:
             return JSONResponse({"ok": False, "error": "bad json"}, status_code=400)
+        print("[webhook] recu update", update.get("update_id"), "spawn...", flush=True)
         await process_update.spawn.aio(update)
+        print("[webhook] spawn OK", update.get("update_id"), flush=True)
         return {"ok": True}
 
     return web

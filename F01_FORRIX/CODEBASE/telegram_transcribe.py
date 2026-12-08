@@ -438,7 +438,21 @@ def handle_message(message):
         return
 
     if lowered.startswith("/statut") or lowered.startswith("/status"):
-        send(f"Derniere tache : {state['last'] or 'aucune'}\nEn cours : {'oui' if state['busy'] else 'non'}\nChunks : {state.get('chunks',0) or 'auto'}")
+        last = state['last'] or 'aucune'
+        en_cours = 'oui' if state['busy'] else 'non'
+        chunks = state.get('chunks', 0) or 'auto'
+        if not state['last']:
+            send("📊 Statut MURUS\n\n"
+                 "Aucune tache depuis le demarrage.\n"
+                 "En cours : non\n"
+                 f"Chunks : {chunks}\n\n"
+                 "Le bot est vivant et t'ecoute.\n"
+                 "Envoie /aide pour les commandes, ou /transcris <url> pour lancer.")
+        else:
+            send(f"📊 Statut MURUS\n\n"
+                 f"Derniere tache : {last}\n"
+                 f"En cours : {en_cours}\n"
+                 f"Chunks : {chunks}")
         return
 
     if lowered.startswith("/budget") or lowered.startswith("/cout"):
