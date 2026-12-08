@@ -65,6 +65,21 @@ def _bg(target, args=()):
     else:
         threading.Thread(target=target, args=args, daemon=True).start()
 
+
+def _persist_now():
+    """Ecrit TOUT DE SUITE busy/last dans le Dict (webhook).
+
+    Sinon /statut, qui tourne dans un AUTRE conteneur, ne verrait rien avant
+    la fin du job. Rend l'etat visible pendant qu'un job tourne.
+    """
+    try:
+        import modal as _m
+        d = _m.Dict.from_name("murus-botstate-f01", create_if_missing=True)
+        for k in ("language", "chunks", "last", "busy"):
+            d.put(k, state.get(k))
+    except Exception:
+        pass
+
 def _telegram(method, params=None, payload=None, timeout=60):
     url = API + "/" + method
     data = None
@@ -233,6 +248,7 @@ def _do_transcription(source, kind="url"):
     """Tache de fond. kind='url' (YouTube/Twitch/Kick) ou 'file' (fichier local)."""
     state["busy"] = True
     state["last"] = "en cours"
+    _persist_now()
     label = source if kind == "url" else "fichier : " + str(source)
     send(f"🧠 Transcription lancee sur Modal…\n{label}\n\nTu peux fermer, ca tourne dans le cloud.")
     try:
@@ -279,11 +295,14 @@ def _do_transcription(source, kind="url"):
         except Exception as _e:
             print("[spend] compteur:", _e, flush=True)
         state["last"] = "termine"
+        _persist_now()
     except Exception as exc:
         send("❌ Echec transcription : " + str(exc)[:1500])
         state["last"] = "echec"
+        _persist_now()
     finally:
         state["busy"] = False
+        _persist_now()
 
 
 def _looks_like_transcript(text):

@@ -41,6 +41,17 @@ def _bg(target, args=()):
     else:
         threading.Thread(target=target, args=args, daemon=True).start()
 
+def _persist_now():
+    """Ecrit TOUT DE SUITE l'etat F02 dans le Dict (webhook)."""
+    try:
+        import modal as _m
+        d = _m.Dict.from_name("murus-botstate-f02", create_if_missing=True)
+        for k in ("engine", "vod_url", "pending", "busy"):
+            d.put(k, state.get(k))
+    except Exception:
+        pass
+
+
 def _looks_like_clip_pack(raw):
     """Vrai si `raw` est un pack de decoupe F02 (cle "clips"), pas un transcript."""
     try:
@@ -155,6 +166,7 @@ def _process(payload, engine, vod_url, chat_id, send, send_doc):
         send("❌ Échec découpe : " + str(exc)[:800])
     finally:
         state["busy"] = False
+        _persist_now()
 
 
 def _start(payload_json, chat_id, send, send_doc):
@@ -165,6 +177,7 @@ def _start(payload_json, chat_id, send, send_doc):
         send("Une découpe est déjà en cours. /statut")
         return
     state["busy"] = True
+    _persist_now()
     _bg(_process, (payload_json, state["engine"], state["vod_url"], chat_id, send, send_doc))
 
 
