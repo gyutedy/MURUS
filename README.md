@@ -25,7 +25,7 @@ un `OUT/` (livrable-contrat) et un `CODEBASE/` (le code). Tout transit inter-fr�
 passe par le gardien `MRM_CUSTOS.py`.
 
 Axiome de base : **le PC est une télécommande**. Tout tourne dans le cloud
-(Modal + Cloudflare). Rien ne dépend d'une machine locale allumée.
+(Modal). Le bot est en *webhook* : rien ne tourne quand il n'y a pas de message.
 
 ---
 

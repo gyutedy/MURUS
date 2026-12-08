@@ -28,7 +28,6 @@ USAGE
 
 ENV
     MURUS_REPO        (defaut gyutedy/MURUS)
-    MURUS_WATCHDOG_TOKEN  (defaut : lu dans .watchdog_token, sinon genere)
 """
 from __future__ import annotations
 
@@ -90,6 +89,11 @@ def watchdog_token():
     return tok
 
 
+def _legacy_watchdog_unused():
+    """Conserve pour compat ; le watchdog Cloudflare a ete supprime (webhook)."""
+    return watchdog_token()
+
+
 def set_files_config(upload_url: str, dl_base: str):
     """Ecrit les URLs du serveur de fichiers dans le Dict murus-config."""
     import modal
@@ -139,8 +143,7 @@ def main() -> int:
         print("  register_webhook ECHEC :", str(exc)[:200])
         print("  (pose manuelle : setWebhook avec l'URL + /tg)")
 
-    print("[5/6] murus-watchdog (optionnel — plus requis en webhook)")
-    # le webhook n'a pas besoin de watchdog : on le garde deploye mais inactif.
+    print("[5/6] watchdog Cloudflare : SUPPRIME (plus necessaire en webhook)")
     print("[6/6] termine — le bot repond via webhook, cout nul quand inactif")
 
     print("\n=== TERMINE ===")
