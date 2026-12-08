@@ -277,24 +277,24 @@ def _do_transcription(source, kind="url"):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(result, fh, ensure_ascii=False, indent=2)
         send_document(path, caption=summary)
-        # variante COMPACTE (words seulement) : ~35% de la taille, transmet
-        # sans troncature au cerveau (evite le 'fichier fourni partiel').
+        # variante ULTRA-compacte + tranches collables pour le cerveau (Gemini).
+        # Le cerveau ne peut PAS lire un .json attache : il faut coller le texte.
         try:
-            compact = {
-                "schema_version": result.get("schema_version"),
-                "vod_id": vid,
-                "language": result.get("language"),
-                "duration_s": result.get("duration_s"),
-                "total_words": result.get("total_words"),
-                "word_level_timestamps_available": result.get("word_level_timestamps_available", True),
-                "words": result.get("words") or [],
-            }
-            cpath = f"/tmp/{vid}_transcript_compact.json"
-            with open(cpath, "w", encoding="utf-8") as fh:
-                json.dump(compact, fh, ensure_ascii=False, separators=(",", ":"))
-            send_document(cpath, caption="📦 Version compacte (words seuls) — à donner au cerveau")
+            import transcript_export as tx
+            upath = f"/tmp/{vid}_transcript_ultra.json"
+            with open(upath, "w", encoding="utf-8") as fh:
+                fh.write(tx.ultra_json(result))
+            send_document(upath, caption="📦 ULTRA (~4x plus petit) — a attacher au cerveau")
+            sl = tx.slices(result, window_s=900)
+            if sl:
+                send(f"✂️ {len(sl)} tranches de 15 min pretes (a coller au cerveau, une par une).")
+                for s in sl:
+                    spath = f"/tmp/{vid}_slice_{s['index']:02d}.txt"
+                    with open(spath, "w", encoding="utf-8") as fh:
+                        fh.write(s["text"])
+                    send_document(spath, caption=f"tranche {s['index']}/{len(sl)} · {s['start']:.0f}-{s['end']:.0f}s · {s['n_words']} mots")
         except Exception as _e:
-            print("[compact] ", _e, flush=True)
+            print("[ultra] ", _e, flush=True)
         # extrait lisible : premieres phrases reconstituees
         segs = result.get("segments") or []
         preview = " ".join(s.get("text", "") for s in segs[:5]).strip()

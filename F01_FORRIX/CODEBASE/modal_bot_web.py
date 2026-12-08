@@ -41,6 +41,7 @@ image = (
     .add_local_file(os.path.join(HERE, "normalize_timestamped.py"), "/root/normalize_timestamped.py", copy=True)
     .add_local_file(os.path.join(HERE, "f02_bridge.py"), "/root/f02_bridge.py", copy=True)
     .add_local_file(os.path.join(HERE, "bot_state.py"), "/root/bot_state.py", copy=True)
+    .add_local_file(os.path.join(HERE, "transcript_export.py"), "/root/transcript_export.py", copy=True)
     .add_local_file(
         os.path.join(HERE, "..", "..", "F02_KROEGER", "CODEBASE", "f02_core.py"),
         "/root/f02_core.py", copy=True)
