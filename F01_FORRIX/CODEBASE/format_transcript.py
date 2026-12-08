@@ -158,6 +158,8 @@ def format_transcript(raw, vod_url="", vod_id="", language="en", duration_s=None
         "segments": segments,
         "cues": cues,
         "srt": build_srt(cues),
+        # whisper fournit de vrais timestamps mot-par-mot
+        "word_level_timestamps_available": True,
     }
 
 

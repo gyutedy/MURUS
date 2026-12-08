@@ -287,11 +287,35 @@ def _do_transcription(source, kind="url"):
 
 
 def _looks_like_transcript(text):
-    """Vrai si le texte contient au moins 3 lignes [HH:MM:SS] ..."""
+    """Vrai si le texte est un transcript exploitable, tous formats confondus.
+
+    - lignes `[HH:MM:SS] ...` (>=3)
+    - SRT/VTT : presence de `-->` avec des timestamps
+    - JSON `{segments|words|utterances|chunks:[...]}` (transcript, pas pack clips)
+    """
     if not text:
         return False
+    s = text.strip()
     n = sum(1 for ln in text.splitlines() if _TS_LINE.match(ln.strip()))
-    return n >= 3
+    if n >= 3:
+        return True
+    if "-->" in s and any(c.isdigit() for c in s):
+        return True
+    if s.startswith("{") or s.startswith("["):
+        try:
+            import json as _json
+            obj = _json.loads(s)
+            if isinstance(obj, list):
+                return True
+            if isinstance(obj, dict):
+                if isinstance(obj.get("clips"), list):
+                    return False  # pack de decoupe F02, pas un transcript
+                for k in ("words", "segments", "utterances", "chunks"):
+                    if isinstance(obj.get(k), list) and obj.get(k):
+                        return True
+        except Exception:
+            return False
+    return False
 
 
 def _handle_transcript(text, label="texte colle"):
@@ -343,7 +367,7 @@ def _handle_upload(file_obj):
         send("Telechargement du fichier echoue : " + str(exc)[:200])
         return
     # un fichier texte de transcript -> normalisation directe, pas de whisper
-    if fname.lower().endswith((".txt", ".srt", ".vtt")):
+    if fname.lower().endswith((".txt", ".srt", ".vtt", ".json")):
         try:
             text = open(local, encoding="utf-8", errors="replace").read()
         except Exception as exc:

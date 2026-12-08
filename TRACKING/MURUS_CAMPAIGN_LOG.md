@@ -43,3 +43,29 @@ quand il y a un message. Inactif = 0 conteneur = 0 cout.
 
 **Verifie en reel** : reponse en ~1 s, toutes les apps a 0 tache au repos.
 Commit `cb111a0`.
+
+### 2026-12-08 — F01 : normaliseur universel (fix MISSING_WORD_TIMESTAMPS)
+
+**Probleme** : `murus-clip-cerveau-gemini` bloquait en `MISSING_WORD_TIMESTAMPS`
+car le transcript d'entree n'avait pas de word-level (`words[]` vide). Le
+normaliseur F01 ne comprenait QU'UN format (`[HH:MM:SS] texte`) ; SRT/VTT,
+JSON {segments|words} et texte brut echouaient, et un `.json` uploade partait
+a tort vers whisper (traite comme audio).
+
+**Fix `normalize_timestamped.py` — detection automatique de format** :
+  - `[HH:MM:SS] texte` (timestamped_lines)
+  - SRT / WebVTT (`00:00:03,000 --> ...`, `.` ou `,`)
+  - JSON `{words:[...]}`   -> passe-plat (vrais timestamps, available=True)
+  - JSON `{segments|utterances|chunks:[...]}` -> reconstruction
+  - texte brut sans timestamp -> timings estimes a debit constant
+  Garantit `words[]` non vide ; leve ValueError ; si vide -> erreur explicite.
+  Ajoute `source` et `word_level_timestamps_available` (True=reels, False=reconstruits).
+
+**Fix routage** :
+  - `_looks_like_transcript` reconnait SRT/VTT/JSON (et exclut les packs clips).
+  - `f02_bridge` ne prend un `.json` que si c'est un pack de decoupe (cle `clips`).
+  - upload `.json` -> normalisation (plus whisper).
+  - `format_transcript` (whisper) marque `word_level_timestamps_available: True`.
+
+**Teste** : 7 formats -> words non vide ; routage JSON transcript->F01,
+pack clips->F02, SRT->F01. Deploye sur `murus-bot-web`.

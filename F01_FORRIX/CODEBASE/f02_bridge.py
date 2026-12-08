@@ -41,6 +41,17 @@ def _bg(target, args=()):
     else:
         threading.Thread(target=target, args=args, daemon=True).start()
 
+def _looks_like_clip_pack(raw):
+    """Vrai si `raw` est un pack de decoupe F02 (cle "clips"), pas un transcript."""
+    try:
+        obj = json.loads(raw)
+    except Exception:
+        return False
+    if isinstance(obj, dict) and isinstance(obj.get("clips"), list):
+        return True
+    return False
+
+
 def _gh_env():
     import os
     return {
@@ -193,7 +204,8 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
         send(f"Prêt · moteur={engine} · VOD={url}\nEnvoie maintenant le JSON de découpe (.json ou collé).")
         return True
 
-    # 2. fichier JSON
+    # 2. fichier JSON — SEULEMENT si c'est un pack de decoupe (cle "clips").
+    #    Un transcript JSON {segments|words} doit passer a F01 (normalisation).
     doc = message.get("document")
     if doc and (doc.get("file_name") or "").lower().endswith(".json"):
         local = "/tmp/" + (doc.get("file_name") or "clip.json")
@@ -203,6 +215,8 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
         except Exception as exc:
             send("Téléchargement JSON échoué : " + str(exc)[:200])
             return True
+        if not _looks_like_clip_pack(raw):
+            return False  # ce n'est pas un pack F02 : laisse F01 normaliser
         _start(raw, chat_id, send, send_doc)
         return True
 
