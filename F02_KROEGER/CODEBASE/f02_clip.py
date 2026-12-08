@@ -20,15 +20,29 @@ import subprocess
 import tempfile
 
 # Hebergement des clips : serveur Modal (modal_files.py).
-# Les hebergeurs gratuits echouent depuis Modal (catbox = 412, tmpfiles = HTML).
-FILES_UPLOAD = os.environ.get(
-    "MURUS_FILES_UPLOAD",
-    "https://natsudra479--murus-files-api.us-east.modal.run/upload",
-)
-FILES_DL_BASE = os.environ.get(
-    "MURUS_FILES_DL",
-    "https://natsudra479--murus-files-api.us-east.modal.run/dl/",
-)
+# Portable : les URLs viennent de (1) l'env, (2) le Dict "murus-config"
+# (pose au deploiement par deploy_all.py), (3) un fallback vide (erreur claire
+# si rien n'est configure, plutot qu'une URL d'un autre compte).
+def _files_endpoints():
+    up = os.environ.get("MURUS_FILES_UPLOAD", "").strip()
+    dl = os.environ.get("MURUS_FILES_DL", "").strip()
+    if up and dl:
+        return up, dl
+    try:
+        import modal
+        cfg = modal.Dict.from_name("murus-config", create_if_missing=False)
+        up = up or (cfg.get("files_upload") or "")
+        dl = dl or (cfg.get("files_dl") or "")
+    except Exception:
+        pass
+    if not up or not dl:
+        raise RuntimeError(
+            "serveur de fichiers non configure : lance deploy_all.py "
+            "(ou definis MURUS_FILES_UPLOAD / MURUS_FILES_DL)"
+        )
+    return up, dl
+
+
 UPLOAD_MAX_MB = 500   # notre propre volume, large
 
 
@@ -109,6 +123,7 @@ def upload_files(path: str) -> str:
     import json as _json
     import os as _os
     import urllib.request
+    files_upload, files_dl = _files_endpoints()
     size_mb = _os.path.getsize(path) / (1024 * 1024)
     if size_mb > UPLOAD_MAX_MB:
         raise RuntimeError(f"fichier {size_mb:.0f} Mo > limite {UPLOAD_MAX_MB} Mo")
@@ -122,14 +137,14 @@ def upload_files(path: str) -> str:
         f"Content-Type: video/mp4\r\n\r\n"
     ).encode()
     tail = f"\r\n--{boundary}--\r\n".encode()
-    req = urllib.request.Request(FILES_UPLOAD, data=head + blob + tail, headers={
+    req = urllib.request.Request(files_upload, data=head + blob + tail, headers={
         "Content-Type": f"multipart/form-data; boundary={boundary}",
         "User-Agent": "murus/1",
     })
     with urllib.request.urlopen(req, timeout=600) as resp:
         data = _json.load(resp)
     fid = data.get("id") or name
-    return FILES_DL_BASE.rstrip("/") + "/" + fid
+    return files_dl.rstrip("/") + "/" + fid
 
 
 def run_task(task: dict, out_dir: str, workdir: str | None = None) -> dict:

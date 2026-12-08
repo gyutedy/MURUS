@@ -41,6 +41,38 @@ def _gh_env():
     }
 
 
+def _dispatch_deploy(send):
+    """Declenche le workflow GitHub deploy.yml (redeploie toute la flotte sur Modal)."""
+    import json as _json
+    import urllib.request
+    env = _gh_env()
+    if not env["token"]:
+        send("GITHUB_TOKEN absent : impossible de redeployer depuis Telegram.")
+        return
+    url = f"https://api.github.com/repos/{env['repo']}/actions/workflows/deploy.yml/dispatches"
+    body = _json.dumps({"ref": env["ref"], "inputs": {"note": "via telegram"}}).encode()
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Authorization": f"Bearer {env['token']}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            ok = resp.status in (201, 204)
+    except Exception as exc:
+        send(f"⚠️ Deploy GitHub échoué : {str(exc)[:300]}")
+        return
+    if ok:
+        send(
+            "🚀 Redeploiement lance sur GitHub Actions.\n"
+            f"Suivi : https://github.com/{env['repo']}/actions/workflows/deploy.yml\n\n"
+            "Il faut les secrets MODAL_TOKEN_ID/SECRET dans le repo (Settings → Secrets → Actions)."
+        )
+    else:
+        send("⚠️ GitHub a refusé la requête de deploy.")
+
+
 def _run_modal(payload, vod_url):
     fn = modal.Function.from_name(MODAL_APP, "run_clips")
     return fn.remote(payload, vod_url)
@@ -127,7 +159,11 @@ def maybe_handle(message, text, lowered, send, send_doc, download_file):
     """
     chat_id = str(message.get("chat", {}).get("id", ""))
 
-    # 1. commande /decoupe
+    # 0. commande /deploy -> redeploie toute la flotte via GitHub Actions
+    if lowered.startswith("/deploy"):
+        send("⏳ Demande de redeploiement complet…")
+        threading.Thread(target=_dispatch_deploy, args=(send,), daemon=True).start()
+        return True
     if lowered.startswith("/decoupe"):
         parts = text.split()
         if len(parts) < 3:

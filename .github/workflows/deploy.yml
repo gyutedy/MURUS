@@ -1,0 +1,44 @@
+name: MURUS — déploiement complet
+
+# Déploie TOUTE la flotte MURUS sur Modal depuis GitHub (gratuit).
+# Déclenché depuis le téléphone : app GitHub, ou commande Telegram /deploy
+# (le bot dispatche ce workflow via l'API GitHub).
+#
+# Secrets requis (Settings → Secrets → Actions) :
+#   MODAL_TOKEN_ID, MODAL_TOKEN_SECRET   (token du compte Modal cible)
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_ALLOWED_USER_ID, GITHUB_TOKEN
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "note libre (optionnel)"
+        required: false
+        default: ""
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install modal
+        run: pip install --quiet modal
+
+      - name: Deploy all (Modal)
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALLOWED_USER_ID: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MURUS_REPO: ${{ github.repository }}
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        run: python deploy_all.py

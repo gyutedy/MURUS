@@ -36,6 +36,10 @@ image = (
     .add_local_file(str(Path(__file__).resolve().parent / "modal_bot.py"), "/tmp/murus-src/scripts/modal_bot.py", copy=True)
     .add_local_file(str(Path(__file__).resolve().parent / "telegram_transcribe.py"), "/tmp/murus-src/scripts/telegram_transcribe.py", copy=True)
     .add_local_file(str(Path(__file__).resolve().parent / "normalize_timestamped.py"), "/tmp/murus-src/scripts/normalize_timestamped.py", copy=True)
+    # modules F02 (le bot unifie les importe au demarrage)
+    .add_local_file(str(Path(__file__).resolve().parent / "f02_bridge.py"), "/tmp/murus-src/scripts/f02_bridge.py", copy=True)
+    .add_local_file(str(Path(__file__).resolve().parent.parent.parent / "F02_KROEGER" / "CODEBASE" / "f02_core.py"), "/tmp/murus-src/scripts/f02_core.py", copy=True)
+    .add_local_file(str(Path(__file__).resolve().parent.parent.parent / "F02_KROEGER" / "CODEBASE" / "f02_github.py"), "/tmp/murus-src/scripts/f02_github.py", copy=True)
 )
 
 SECRET_KEYS = ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USER_ID", "MODAL_TOKEN_ID",
