@@ -25,6 +25,9 @@
    échange inter-frégate passe par le gardien (`MRM_CUSTOS.py` quand il est fourni).
 4. **Secret jamais dans le code.** Tokens dans variables d'environnement ou coffre.
 5. **On ne conclut jamais sans preuve.** Chaque rite produit un artefact vérifiable.
+6. **Branche dédiée obligatoire.** Tout projet light créé à partir de ce Codex vit dans
+   **sa propre branche** (`codex/light-<nom>`), jamais directement sur `main`/`master`.
+   `main` reste intouché jusqu'à validation finale.
 
 **EN**
 1. **A frigate = a skill = a folder** `F0X_NAME/` holding `IN/`, `OUT/`, `CODEBASE/`, plus
@@ -35,6 +38,9 @@
 3. **Validated transit**: a frigate reads only its `IN/` and writes only its `OUT/`. All
    inter-frigate exchange goes through the guardian (`MRM_CUSTOS.py` when provided).
 4. **Never a secret in code.** Tokens live in environment variables or a vault.
+6. **Dedicated branch is mandatory.** Any light project built from this Codex lives in
+   **its own branch** (`codex/light-<name>`), never directly on `main`/`master`. `main`
+   stays untouched until final validation.
 5. **Never conclude without proof.** Each rite yields a verifiable artifact.
 
 ---
@@ -100,10 +106,13 @@ to use it. Keep `SKILL.md` under 500 lines; put detail in `REFERENCE.md`.
 > human approval**.
 
 ### Rite I · Recensement / Survey
-**FR** — Inventaire de l'existant : arborescence, code exécutable, dépendances, points
-d'entrée, sorties produites, dette visible, secrets en clair. Produit `CODEX_RITES/01_RECENSEMENT.md`.
-**EN** — Inventory: tree, executable code, dependencies, entry points, produced outputs,
-visible debt, plaintext secrets. Produces `CODEX_RITES/01_RECENSEMENT.md`.
+**FR** — **AVANT toute chose** : créer et basculer sur la branche dédiée
+`codex/light-<nom>` (jamais sur `main`). Puis inventaire de l'existant : arborescence, code
+exécutable, dépendances, points d'entrée, sorties produites, dette visible, secrets en
+clair. Produit `CODEX_RITES/01_RECENSEMENT.md`.
+**EN** — **First of all**: create and switch to the dedicated branch `codex/light-<name>`
+(never on `main`). Then inventory: tree, executable code, dependencies, entry points,
+produced outputs, visible debt, plaintext secrets. Produces `CODEX_RITES/01_RECENSEMENT.md`.
 
 ### Rite II · Découpe / Partition
 **FR** — Identifier les **frontières naturelles** → chaque responsabilité autonome devient
