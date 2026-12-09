@@ -52,12 +52,16 @@
   `F02_KROEGER`.
 - Skill (frontmatter `name`) : nom de dossier en minuscules avec tirets. Ex.
   `f01-forrix`, `f02-kroeger`.
+- Sous-frégate Gemini : `<skill>-gemini` (ex. `f01-dominion-gemini`) avec `SKILL.md` + `references/`.
+- Frégate de contrôle : toujours `F00_MASTER_OF_WATCH` (une par projet).
 - Les fichiers internes gardent leur nom technique (`f02_core.py`, etc.).
 - Les contrats de données sont versionnés : `schema_version: "<domaine>.v1"`.
 
 **EN**
 - Frigate: `F` + two-digit number + `_` + UPPERCASE NAME. E.g. `F01_FORRIX`, `F02_KROEGER`.
 - Skill (frontmatter `name`): lowercase dashed directory name. E.g. `f01-forrix`.
+- Gemini sub-frigate: `<skill>-gemini` (e.g. `f01-dominion-gemini`) with `SKILL.md` + `references/`.
+- Control frigate: always `F00_MASTER_OF_WATCH` (one per project).
 - Internal files keep their technical name (`f02_core.py`, etc.).
 - Data contracts are versioned: `schema_version: "<domain>.v1"`.
 
@@ -65,18 +69,31 @@
 
 ## 2 · Contrat de frégate / Frigate Contract
 
-**FR** — Chaque frégate a EXACTEMENT cette forme :
+**FR** — Chaque frégate a EXACTEMENT cette forme, avec **DEUX versions** du skill :
+une **version DEV** (pour l'humain/l'agent qui code) et une **sous-frégate GEMINI** (le skill
+que Gemini Chat accepte).
 
 ```
 F0X_NOM/
-├── SKILL.md         # OBLIGATOIRE — frontmatter name+description, quoi/pourquoi, entrées/sorties, comment lancer
-├── REFERENCE.md     # OBLIGATOIRE — contrats de données, schémas, détails techniques, tableaux
-├── IN/              # entrées (ce que la frégate consomme)
-├── OUT/             # sorties (ce que la frégate produit)
-└── CODEBASE/        # tout le code exécutable de la frégate
+├── SKILL.md          # OBLIGATOIRE — version DEV (frontmatter name+description, quoi/pourquoi, E/S, comment lancer)
+├── REFERENCE.md      # OBLIGATOIRE — version DEV (contrats, schémas, détails techniques)
+├── IN/               # entrées (ce que la frégate consomme)
+├── OUT/              # sorties (ce que la frégate produit)
+├── CODEBASE/         # tout le code exécutable de la frégate
+└── NOM-gemini/       # OBLIGATOIRE — SOUS-FRÉGATE Gemini (nom = <skill>-gemini, comme dans pari)
+    ├── SKILL.md      # instructions EXÉCUTABLES DANS LE CHAT Gemini (pas "lance un script")
+    └── references/   # OBLIGATOIRE — les contrats/politiques (".md"), lus par Gemini
+        ├── CONTRAT_XXX.md
+        └── POLITIQUE_XXX.md
 ```
 
-**Frontmatter minimal de `SKILL.md`** (format Agent Skills) :
+**Les deux versions ne se confondent pas :**
+- **Version DEV** = documentation pour comprendre et maintenir le code (peut dire
+  « lance le workflow X »).
+- **Version GEMINI** = instructions que Gemini applique **dans la conversation**, sans
+  script : tableaux, formules, checklists, verdicts. Elle ne dépend d'aucun exécuteur.
+
+**Frontmatter minimal de `SKILL.md`** (format Agent Skills, DEV et GEMINI) :
 
 ```yaml
 ---
@@ -87,11 +104,13 @@ description: Ce que le skill fait et QUAND l'utiliser. Mots-clés déclencheurs 
 
 Règles : `name` en minuscules/tirets (≤64 car.), `description` non vide (≤1024 car.),
 décrit le **quoi** ET le **quand**. `SKILL.md` reste < 500 lignes ; les détails vont dans
-`REFERENCE.md`.
+`REFERENCE.md` (DEV) ou `references/` (GEMINI).
 
-**EN** — Every frigate has EXACTLY this shape (same tree). `SKILL.md` frontmatter must
-contain `name` and `description`; `description` states **what** the skill does and **when**
-to use it. Keep `SKILL.md` under 500 lines; put detail in `REFERENCE.md`.
+**EN** — Every frigate has EXACTLY this shape with **TWO skill versions**: a **DEV** version
+(for the human/coding agent) and a **GEMINI sub-frigate** (the skill Gemini Chat accepts).
+Tree as above. DEV docs may say "run workflow X"; GEMINI instructions run **inside the
+chat** (tables, formulas, checklists, verdicts) with no external executor. Gemini
+references live in a `references/` **directory**, never a flat file.
 
 ---
 
@@ -128,6 +147,15 @@ directs inter-frégates (passer par `OUT/`).
 **EN** — Create frigate folders, **move** the relevant code into `CODEBASE/`, write
 `SKILL.md` and `REFERENCE.md` per frigate, cut direct cross-frigate links (go through `OUT/`).
 
+### Rite III-bis · Scellement Gemini / Gemini Sealing
+**FR** — Pour **chaque** frégate, créer la **sous-frégate Gemini** `NOM-gemini/` avec
+`SKILL.md` (instructions exécutables dans le chat, pas « lance un script ») et un dossier
+`references/` contenant les contrats/politiques `.md`. La version DEV (`SKILL.md`+
+`REFERENCE.md`) reste en place. Voir le modèle pari-fourni (SKILL.md + references/).
+**EN** — For **every** frigate, create the **Gemini sub-frigate** `NAME-gemini/` with
+`SKILL.md` (chat-executable instructions, not "run a script") and a `references/` directory
+holding the `.md` contracts/policies. The DEV version stays in place.
+
 ### Rite IV · Allègement / Slimming
 **FR** — Retirer le code mort, les dépendances inutiles, les duplications ; moderniser sans
 changer le comportement. Documenter chaque retrait dans `REFERENCE.md` (section « Dette »).
@@ -148,6 +176,42 @@ frigates created, decisions). Final commit. **Conclude only if all PASS.**
 
 ---
 
+## 3-bis · Frégate de contrôle MURUS 24/7 / MURUS Control Frigate
+
+**FR** — **Chaque** projet light possède **UNE** frégate de contrôle `F00_MASTER_OF_WATCH`,
+qui rend tout le projet **pilotable depuis Telegram** (quand il ne tourne pas dans Gemini).
+Elle **embarque le code MURUS** (bot Telegram → Modal → GitHub Actions) mais avec des
+**commandes adaptées à ce projet**.
+
+Structure de `F00_MASTER_OF_WATCH/` :
+```
+F00_MASTER_OF_WATCH/
+├── SKILL.md          # DEV — rôle de contrôle
+├── REFERENCE.md      # DEV — commandes, déploiement, secrets
+├── CODEBASE/         # bot Telegram + Modal + workflows GitHub Actions (copiés de MURUS)
+└── master-of-watch-gemini/
+    ├── SKILL.md      # GEMINI — comment piloter (liste des commandes du projet)
+    └── references/
+        └── COMMANDES.md
+```
+
+Règles :
+- **Une seule** frégate de contrôle par projet ; elle **pilote les autres une par une**
+  (commande `/run F0X`, `/statut`, `/deploy`…).
+- Le **code** Telegram/Modal/Actions est **copié de MURUS** ; seules les **commandes** et
+  les **messages** changent pour coller au projet.
+- 24/7 sans coût fixe : **webhook** Telegram (0 conteneur au repos), comme MURUS.
+- Secrets **hors du code** (secret Modal nommé + secrets GitHub Actions).
+
+**EN** — **Every** light project has **ONE** control frigate `F00_MASTER_OF_WATCH` making the
+whole project **Telegram-pilotable** (when not running inside Gemini). It **embeds the MURUS
+code** (Telegram bot → Modal → GitHub Actions) but with **project-specific commands**. One
+control frigate per project; it **drives the others one by one** (`/run F0X`, `/statut`,
+`/deploy`…). Telegram code is copied from MURUS; only commands/messages change. 24/7 with
+no fixed cost via Telegram **webhook**. Secrets never in code.
+
+---
+
 ## 4 · Contrat de données / Data Contract
 
 **FR** — Tout fichier échangé entre frégates porte un `schema_version`. Un changement de
@@ -159,17 +223,19 @@ bumps the version. No frigate assumes an undocumented format.
 
 ## 5 · Definition of Done (vérifiable / machine-checkable)
 
-**FR** — Le rite échoue si `check_codex.py` ne rend pas **PASS** sur ces 7 points :
+**FR** — Le rite échoue si `check_codex.py` ne rend pas **PASS** sur ces points :
 1. chaque dossier frégate respecte `F0X_NOM`
 2. `SKILL.md` présent, non vide, avec frontmatter `name`+`description`
 3. `REFERENCE.md` présent et non vide
 4. `IN/`, `OUT/`, `CODEBASE/` présents
-5. au moins un `schema_version` déclaré dans les sorties/`REFERENCE.md`
-6. aucun secret évident en clair (motifs : `ghp_`, `sk-`, `ak-`, `as-`, `token=`, `password=`)
-7. `TRACKING/CODEX_LOG.md` présent
+5. **sous-frégate Gemini** `<nom>-gemini/SKILL.md` + dossier `references/` (non vide) présents
+6. au moins un `schema_version` déclaré dans les sorties/`REFERENCE.md`
+7. aucun secret évident en clair (motifs : `ghp_`, `sk-`, `ak-`, `as-`, `token=`, `password=`)
+8. frégate de contrôle **`F00_MASTER_OF_WATCH`** présente (avec son skill Gemini)
+9. `TRACKING/CODEX_LOG.md` présent
 
-**EN** — The rite fails unless `check_codex.py` returns **PASS** on these 7 points (same
-list). The script ships with this Codex.
+**EN** — The rite fails unless `check_codex.py` returns **PASS** on these points (same list,
+including the per-frigate Gemini sub-frigate and the `F00_MASTER_OF_WATCH` control frigate).
 
 ---
 

@@ -85,14 +85,39 @@ def check_frigate(fdir: Path) -> list[tuple[str, bool, str]]:
     results.append(("4. IN/OUT/CODEBASE", not missing,
                     "ok" if not missing else "manque: " + ", ".join(missing)))
 
-    # 5. schema_version quelque part dans la fregate
+    # 5. sous-fregate GEMINI : <nom>-gemini/ avec SKILL.md (frontmatter) + references/ non vide
+    gem = None
+    for cand in fdir.iterdir():
+        if cand.is_dir() and cand.name.endswith("-gemini"):
+            gem = cand
+            break
+    if gem is None:
+        results.append(("5. sous-fregate Gemini", False, "dossier <nom>-gemini/ absent"))
+    else:
+        gs = gem / "SKILL.md"
+        ok_skill = gs.is_file() and _has_frontmatter(_read(gs))
+        refs = gem / "references"
+        ok_refs = refs.is_dir() and any(refs.glob("*.md"))
+        ok = ok_skill and ok_refs
+        if ok:
+            detail = f"{gem.name}/ ok"
+        else:
+            parts = []
+            if not ok_skill:
+                parts.append("SKILL.md manquant/sans frontmatter")
+            if not ok_refs:
+                parts.append("references/ vide")
+            detail = f"{gem.name}/ : " + ", ".join(parts)
+        results.append(("5. sous-fregate Gemini", ok, detail))
+
+    # 6. schema_version quelque part dans la fregate
     found_schema = False
     for f in fdir.rglob("*"):
         if f.suffix in (".md", ".json", ".py") and f.is_file():
             if "schema_version" in _read(f)[:20000]:
                 found_schema = True
                 break
-    results.append(("5. schema_version", found_schema,
+    results.append(("6. schema_version", found_schema,
                     "declare" if found_schema else "aucun schema_version trouve"))
 
     return results
@@ -127,7 +152,8 @@ def main() -> int:
     print(f"CODEX · Definition of Done — racine: {root}\n")
 
     frigates = [d for d in sorted(root.iterdir())
-                if d.is_dir() and FRIGATE_RE.match(d.name)] if root.is_dir() else []
+                if d.is_dir() and FRIGATE_RE.match(d.name)
+                and d.name != "F00_MASTER_OF_WATCH"] if root.is_dir() else []
 
     if not frigates:
         # pas encore de fregate : on l'accepte seulement si CODEX_RITES existe
@@ -142,21 +168,38 @@ def main() -> int:
             print(f"  [{'PASS' if ok else 'FAIL'}] {point} — {detail}")
         print()
 
-    # 6. secrets (global)
+    # 8. fregate de controle F00_MASTER_OF_WATCH : SKILL.md + sous-fregate Gemini
+    ctrl = root / "F00_MASTER_OF_WATCH"
+    if ctrl.is_dir():
+        ok_skill = ctrl.joinpath("SKILL.md").is_file() and _has_frontmatter(_read(ctrl / "SKILL.md"))
+        gem = next((c for c in ctrl.iterdir() if c.is_dir() and c.name.endswith("-gemini")), None)
+        gem_ok = bool(gem and (gem / "SKILL.md").is_file()
+                      and (gem / "references").is_dir()
+                      and any((gem / "references").glob("*.md")))
+        ok = ok_skill and gem_ok
+        detail = "presente" if ok else (
+            "presente, manque " + ", ".join([x for x, cond in (
+                ("SKILL.md", not ok_skill), ("sous-fregate Gemini", not gem_ok)) if cond]))
+    else:
+        ok, detail = False, "F00_MASTER_OF_WATCH absente"
+    all_ok &= ok
+    print(f"[{'PASS' if ok else 'FAIL'}] 8. fregate de controle F00_MASTER_OF_WATCH — {detail}\n")
+
+    # 7. secrets (global)
     hits = scan_secrets(root)
     ok = not hits
     all_ok &= ok
-    print(f"[{'PASS' if ok else 'FAIL'}] 6. aucun secret en clair"
+    print(f"[{'PASS' if ok else 'FAIL'}] 7. aucun secret en clair"
           + ("" if ok else f" — {len(hits)} trouve(s):"))
     for h in hits[:10]:
         print(f"      ! {h}")
     print()
 
-    # 7. TRACKING/CODEX_LOG.md
+    # 9. TRACKING/CODEX_LOG.md
     log = root / "TRACKING" / "CODEX_LOG.md"
     ok = log.is_file()
     all_ok &= ok
-    print(f"[{'PASS' if ok else 'FAIL'}] 7. TRACKING/CODEX_LOG.md — "
+    print(f"[{'PASS' if ok else 'FAIL'}] 9. TRACKING/CODEX_LOG.md — "
           + ("present" if ok else "absent"))
 
     print("\n" + ("=" * 40))
