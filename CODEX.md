@@ -198,8 +198,11 @@ F00_MASTER_OF_WATCH/
 Règles :
 - **Une seule** frégate de contrôle par projet ; elle **pilote les autres une par une**
   (commande `/run F0X`, `/statut`, `/deploy`…).
-- Le **code** Telegram/Modal/Actions est **copié de MURUS** ; seules les **commandes** et
-  les **messages** changent pour coller au projet.
+- **Chaque projet a son PROPRE bot Telegram** : son propre token (`TELEGRAM_BOT_TOKEN`),
+  son propre `@pseudo`, son propre secret Modal nommé. **Jamais** partagé avec un autre
+  projet ni avec MURUS (deux projets sur le même token = conflit HTTP 409).
+- Le **code** Telegram/Modal/Actions est **copié de MURUS** ; seules les **commandes**, les
+  **messages** ET le **token/pseudo** changent pour coller au projet.
 - 24/7 sans coût fixe : **webhook** Telegram (0 conteneur au repos), comme MURUS.
 - Secrets **hors du code** (secret Modal nommé + secrets GitHub Actions).
 
@@ -207,8 +210,11 @@ Règles :
 whole project **Telegram-pilotable** (when not running inside Gemini). It **embeds the MURUS
 code** (Telegram bot → Modal → GitHub Actions) but with **project-specific commands**. One
 control frigate per project; it **drives the others one by one** (`/run F0X`, `/statut`,
-`/deploy`…). Telegram code is copied from MURUS; only commands/messages change. 24/7 with
-no fixed cost via Telegram **webhook**. Secrets never in code.
+`/deploy`…). **Each project has its OWN Telegram bot**: its own token
+(`TELEGRAM_BOT_TOKEN`), its own `@username`, its own named Modal secret. **Never** shared
+with another project or MURUS (two projects on one token = HTTP 409 conflict). Telegram code
+is copied from MURUS; only commands, messages AND token/username change. 24/7 with no fixed
+cost via Telegram **webhook**. Secrets never in code.
 
 ---
 
