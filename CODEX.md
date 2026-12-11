@@ -256,4 +256,33 @@ rite without approval.
 
 ---
 
+---
+
+## 8 · Étanchéité des mondes / Anti-redondance
+
+**FR** — Chaque capacité a **un seul propriétaire**. Deux skills — ou deux mondes-forge —
+ne doivent **jamais** faire la même chose. Un monde ne partage pas ses skills avec un
+autre monde : s'il a besoin de la même fonction, il en fait **sa propre copie** chez lui.
+Aucun monde n'appelle la frégate d'un autre monde pour une tâche qu'il peut porter.
+
+| Monde | Propriétaire de la transcription | Règle |
+|---|---|---|
+| YOUTUBE | sa brique dans `PERTURABO/YOUTUBE` (`F01_SENTINEL/libs/SCRIBE.py`) | ne pas appeler F01_FORRIX de MURUS |
+| MURUS / OMNIS | sa brique dans MURUS (`F01_FORRIX`) | ne pas appeler le monde YouTube |
+| CRUSADER | sa brique (`F01_GRIMALDUS`) | ne pas réutiliser celle de YouTube |
+
+**Conséquence** : chaque monde reste **étanche**. Si le monde YouTube a besoin de Whisper,
+il le fait **de son côté**. Le bras armé reçoit le `timing.json` du cerveau, il ne transcrit
+pas à la place du cerveau. Deux mondes ne peuvent jamais « se criser » (se disputer la même
+fonction).
+
+**EN** — Every capability has **one owner**. Two skills — or two worlds — must never do
+the same thing. A world never borrows another world's frigate: it makes its **own copy**
+inside its own world. No world calls another world's frigate for a task it can own.
+
+**Anti-pattern interdit** : partager un skill entre deux mondes, appeler la frégate d'un
+autre monde, dupliquer une fonction sans la déclarer comme copie locale du monde.
+
+---
+
 _Fin du Codex / End of Codex._
